@@ -16,7 +16,8 @@
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4.1-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>',
     bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
     menu: '<svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>'
+    close: '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+    heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>'
   };
 
   /* ---------- layout ---------- */
@@ -33,8 +34,9 @@
         <a href="index.html" class="logo-link" aria-label="Eat My Sexy home"><span class="logo"></span></a>
         <div class="tools">
           <nav class="nav" aria-label="Secondary" style="margin-right:18px;align-items:center"><a href="lookbook.html"${current === "lookbook" ? ' aria-current="page"' : ""}>Lookbook</a></nav>
-          <button class="icon-btn" aria-label="Search" data-toast="Search opens Shopify's predictive search in the live theme">${ICON.search}</button>
+          <button class="icon-btn" aria-label="Search" data-search>${ICON.search}</button>
           <button class="icon-btn hide-sm" aria-label="Account" data-toast="Account links to Shopify customer accounts in the live theme">${ICON.user}</button>
+          <button class="icon-btn" data-open="saved" aria-label="Open wishlist">${ICON.heart}<span class="bag-count saved-count" data-n="0">0</span></button>
           <button class="icon-btn" data-open="bag" aria-label="Open bag">${ICON.bag}<span class="bag-count" data-n="0">0</span></button>
         </div>
       </div>
@@ -111,7 +113,7 @@
   const KEY = "ems-bag";
   const getBag = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
   const setBag = b => { localStorage.setItem(KEY, JSON.stringify(b)); updateCount(); };
-  function updateCount() { const n = getBag().reduce((a, l) => a + l.q, 0); $$(".bag-count").forEach(c => { c.textContent = n; c.dataset.n = n; }); }
+  function updateCount() { const n = getBag().reduce((a, l) => a + l.q, 0); $$(".bag-count:not(.saved-count)").forEach(c => { c.textContent = n; c.dataset.n = n; }); }
   function addToBag(handle, variant) {
     const b = getBag(); const key = handle + "|" + variant;
     const line = b.find(l => l.k === key);
@@ -125,7 +127,7 @@
       foot.innerHTML = ""; return;
     }
     let sub = 0;
-    body.innerHTML = b.map((l, i) => {
+    const lines = b.map((l, i) => {
       const p = byHandle[l.h]; if (!p) return ""; sub += p.price * l.q;
       const col = { Blush: "Pink", Mocha: "Brown" }[l.v.split(" / ")[0]] || l.v.split(" / ")[0];
       const thumb = p.images[(p.colorImages && p.colorImages[col]) || 0];
@@ -133,6 +135,14 @@
         <div class="qty"><button data-q="${i}" data-d="-1" aria-label="Decrease">−</button><span>${l.q}</span><button data-q="${i}" data-d="1" aria-label="Increase">+</button></div></div>
         <div style="display:grid;justify-items:end;gap:10px"><span>${money(p.price * l.q)}</span><button class="remove" data-rm="${i}">Remove</button></div></div>`;
     }).join("");
+    const FREE = (window.EMS_SETTINGS || {}).freeShipping || 75, pct = Math.min(100, sub / FREE * 100);
+    const ship = `<div class="ship-meter"><p>${sub >= FREE ? "You've unlocked <b>complimentary shipping</b>" : `You're <b>${money(FREE - sub)}</b> away from complimentary shipping`}</p><div class="ship-meter__bar"><i style="width:${pct}%"></i></div></div>`;
+    const inBag = new Set(b.map(l => l.h));
+    const recs = P.filter(x => !inBag.has(x.handle)).sort((x, y) => x.price - y.price).slice(0, 3);
+    const upsell = recs.length ? `<div class="upsell"><div class="eyebrow">Pairs beautifully with</div><div class="upsell__row">${recs.map(x => `<button class="upsell__item" data-quick="${x.handle}"><img src="${img(x.images[0])}" alt=""><span>${esc(x.title)}</span><small>${money(x.price)} &nbsp;+</small></button>`).join("")}</div></div>` : "";
+    const note = localStorage.getItem("ems-note") || "";
+    body.innerHTML = ship + lines + upsell + `<details class="gift"${note ? " open" : ""}><summary>Add a gift note</summary><textarea id="gift-note" rows="3" maxlength="240" placeholder="A few words for them. We'll print it on a card.">${esc(note)}</textarea></details>`;
+    $("#gift-note").addEventListener("input", e => localStorage.setItem("ems-note", e.target.value));
     foot.innerHTML = `<div class="subtotal"><span>Subtotal</span><span>${money(sub)}</span></div>
       <p class="fineprint" style="margin:0">Taxes, shipping and your 10% first-order code are applied at checkout.</p>
       <button class="btn btn--block" data-toast="Checkout goes to Shopify's secure checkout in the live theme">Checkout</button>
@@ -155,12 +165,18 @@
         ${p.spin ? `<span class="card__spin">360°</span>` : ""}
         <img src="${img(p.images[0])}" alt="${esc(p.title + " — " + p.shade)}" loading="lazy">${alt}
       </a>
-      <button class="card__quick" data-quick="${p.handle}">Quick add</button></div>
+      <button class="card__heart" data-heart="${p.handle}" aria-label="Save ${esc(p.title)}" aria-pressed="false">${ICON.heart}</button>
+      ${p.options.Color ? `<button class="card__quick" data-quick="${p.handle}">Quick add</button>` : `<div class="card__quick card__sizes"><span>Add</span>${p.options.Size.map(z => `<button data-qadd="${p.handle}" data-size="${z}">${z}</button>`).join("")}</div>`}</div>
       <div class="card__info"><a href="product.html?p=${p.handle}"><h3 class="card__title">${esc(p.title)}</h3></a><div class="card__shade">${esc(p.shade)}</div>
       <div class="card__price">${money(p.price)}</div>
       ${p.swatches && p.options.Color ? `<div class="dots">${p.swatches.map(s => `<i style="background:${s.hex}" title="${s.name}"></i>`).join("")}</div>` : ""}</div>
     </article>`;
   }
+  // one-tap size add on cards
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-qadd]"); if (!a) return;
+    const p = byHandle[a.dataset.qadd]; addToBag(p.handle, p.shade + " / " + a.dataset.size);
+  });
   // quick add opens a tiny size picker in the modal
   document.addEventListener("click", e => {
     const q = e.target.closest("[data-quick]"); if (!q) return;
@@ -325,4 +341,5 @@
     $$(".reveal:not(.in)").forEach(el => io.observe(el));
   }
   reveal();
+  window.EMS = { P, byHandle, $, $$, money, img, esc, ICON, open, closeAll, toast, addToBag, renderBag, card, SIZE, reveal, page };
 })();

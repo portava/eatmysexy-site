@@ -24,6 +24,19 @@ Then open http://localhost:4321.
 
 The products, prices, options, descriptions, photos and size charts all come from your live store. The bag works in the preview, but checkout, search, account and the email forms are placeholders. In the real Shopify theme these become the real things.
 
+## Flagship features
+- **Predictive search**: the search icon, or press `/`. Live results with photos as you type, plus popular searches.
+- **Mega menu**: hover Shop all / Tops / Robes / Intimates on desktop.
+- **Wishlist**: the heart on every piece and in the header (saved on the device in the preview; follows the account in the live store).
+- **One-tap sizes**: hover a tee or tank card and tap a size to add it.
+- **Bag**: free-shipping progress meter, "Pairs beautifully with" suggestions, gift note.
+- **Fit finder**: "Find my size" on tee, tank and robe pages and on the size guide.
+- **Sticky buy bar** on phones once you scroll past Add to bag.
+- **Shop the look**: tap the glowing dots on the two model photos on the home page.
+- **Recently viewed** on product and shop pages, smooth page transitions, rotating announcement bar.
+
+**Placeholder to set:** the free-shipping threshold is $75 in `assets/data.js` (`EMS_SETTINGS.freeShipping`). Change it to your real number or remove the meter. The fit-finder rules are a starting point; tune them with real fit feedback.
+
 ## 360° view
 Product pages have a **360° view** button (and shop cards show a small "360°" tag). It opens a full-screen viewer: drag or swipe to turn the piece, use the arrow keys or buttons, jump to Front or Back, or let it auto-spin.
 

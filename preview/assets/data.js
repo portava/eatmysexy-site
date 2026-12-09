@@ -1,3 +1,6 @@
+/* Store settings used by the preview. freeShipping is a PLACEHOLDER: set it to your real free-shipping threshold, or remove the meter. */
+window.EMS_SETTINGS = { freeShipping: 75 };
+
 /* spin: front/back photo pairs per colour for the 360° viewer. Add more frames (e.g. 24 or 36 turntable shots, in order) and the viewer plays a true 360° spin automatically.
    Product data copied from the live Shopify store (eatmysexy.com/products.json), 2026-12-09.
    In the Shopify theme this file goes away: Liquid reads products straight from the store. */
