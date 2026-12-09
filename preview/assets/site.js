@@ -174,7 +174,7 @@
     if (sw.some(s => s.link)) // same style sold as separate products (the baby tees)
       return `<div class="dots">${sw.map(s => { const q = byHandle[s.link]; return q ? btn(s, { title: q.title, handle: q.handle, href: `product.html?p=${q.handle}`, first: q.images[0], back: q.images[1] }, q.handle === p.handle) : ""; }).join("")}</div>`;
     if (p.set && p.setImages) // a set: each dot shows that piece; tap it again to see the whole set
-      return `<div class="dots" data-set-img="${img(p.images[0])}" data-set-alt="${p.images[1] ? img(p.images[1]) : ""}" data-set-shade="${esc(p.shade)}">${sw.map(s => btn(s, { title: p.title, handle: p.handle, href: `product.html?p=${p.handle}`, first: p.images[p.setImages[s.name]], shade: shadeName(s.name) + " · one of three" }, false)).join("")}</div>`;
+      return `<div class="dots" data-set-img="${img(p.images[0])}" data-set-alt="" data-set-shade="${esc(p.shade)}">${sw.map(s => btn(s, { title: p.title, handle: p.handle, href: `product.html?p=${p.handle}`, first: p.images[p.setImages[s.name]], shade: shadeName(s.name) + " · one of three" }, false)).join("")}</div>`;
     if (sw.length) // a single colour
       return `<div class="dots" title="${esc(p.shade)}">${sw.map(s => `<span style="background:${s.hex}" aria-label="${shadeName(s.name)}"${p.set ? "" : ' aria-current="true"'}></span>`).join("")}</div>`;
     return "";
@@ -204,7 +204,7 @@
     const c = opts.color || null;
     const href = "product.html?p=" + p.handle + (c ? "&c=" + c : "");
     const first = c && p.colorImages && p.colorImages[c] != null ? p.images[p.colorImages[c]] : p.images[0];
-    const back = c ? (p.spin && p.spin[c] ? p.spin[c][1] : null) : p.images[1];
+    const back = c ? (p.spin && p.spin[c] ? p.spin[c][1] : null) : p.set ? null : p.images[1];
     const alt = back ? `<img class="alt" src="${img(back)}" alt="" loading="lazy">` : "";
     const shade = c ? shadeName(c) : p.shade;
     const tag = p.handle === "the-brief-trio" ? "Set of 3" : p.handle === "signature-satin-robe" ? "Signature" : opts.tag || "";
