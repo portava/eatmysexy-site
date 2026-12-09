@@ -37,6 +37,9 @@ The products, prices, options, descriptions, photos and size charts all come fro
 
 **Placeholder to set:** the free-shipping threshold is $75 in `assets/data.js` (`EMS_SETTINGS.freeShipping`). Change it to your real number or remove the meter. The fit-finder rules are a starting point; tune them with real fit feedback.
 
+## Loading screen
+"The Kiss", an original character (blush satin body, glossy lips, satin bow, scalloped lace trim), chomps through the logo from left to right, then the page fades in. It plays on every homepage visit and on the first page of a visit elsewhere; tap **Skip** or anywhere to dismiss. Add `?intro` to any page address to replay it. Visitors who turn on "reduce motion" see a still logo instead. Code: `assets/loader.js`.
+
 ## 360° view
 Product pages have a **360° view** button (and shop cards show a small "360°" tag). It opens a full-screen viewer: drag or swipe to turn the piece, use the arrow keys or buttons, jump to Front or Back, or let it auto-spin.
 
