@@ -162,16 +162,39 @@
   // colour dots on every card: the colour in the photo is ringed
   function dots(p, c) {
     const sw = p.swatches || [];
+    // each dot carries what the card needs to show that colour, so tapping it swaps the card in place
+    const btn = (s, d, on) => `<button type="button" class="sw" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="Show ${esc(d.title)} in ${shadeName(s.name)}" aria-pressed="${on}"
+      data-sw-img="${img(d.first)}" data-sw-alt="${d.back ? img(d.back) : ""}" data-sw-shade="${esc(shadeName(s.name))}" data-sw-href="${d.href}" data-sw-handle="${d.handle}" data-sw-color="${d.color || ""}"></button>`;
     if (p.options.Color) {
       const on = c || p.options.Color[0];
-      return `<div class="dots">${sw.map(s => `<a href="product.html?p=${p.handle}&c=${s.name}" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="${esc(p.title)} in ${shadeName(s.name)}"${s.name === on ? ' aria-current="true"' : ""}></a>`).join("")}</div>`;
+      return `<div class="dots">${sw.map(s => btn(s, { title: p.title, handle: p.handle, color: s.name, href: `product.html?p=${p.handle}&c=${s.name}`,
+        first: p.colorImages && p.colorImages[s.name] != null ? p.images[p.colorImages[s.name]] : p.images[0],
+        back: p.spin && p.spin[s.name] ? p.spin[s.name][1] : null }, s.name === on)).join("")}</div>`;
     }
     if (sw.some(s => s.link)) // same style sold as separate products (the baby tees)
-      return `<div class="dots">${sw.map(s => `<a href="product.html?p=${s.link}" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="${esc(p.title)} in ${shadeName(s.name)}"${s.link === p.handle ? ' aria-current="true"' : ""}></a>`).join("")}</div>`;
+      return `<div class="dots">${sw.map(s => { const q = byHandle[s.link]; return q ? btn(s, { title: q.title, handle: q.handle, href: `product.html?p=${q.handle}`, first: q.images[0], back: q.images[1] }, q.handle === p.handle) : ""; }).join("")}</div>`;
     if (sw.length) // a set (all colours included) or a single colour
       return `<div class="dots" title="${esc(p.shade)}">${sw.map(s => `<span style="background:${s.hex}" aria-label="${shadeName(s.name)}"${p.set ? "" : ' aria-current="true"'}></span>`).join("")}</div>`;
     return "";
   }
+  // tapping a colour dot changes the garment shown on the card; the photo and name still open the product page
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".dots .sw"); if (!b) return;
+    e.preventDefault();
+    const cardEl = b.closest(".card"), d = b.dataset, media = $(".card__media", cardEl);
+    $$(".dots .sw", cardEl).forEach(x => x.setAttribute("aria-pressed", x === b));
+    const main = $("img:not(.alt)", media);
+    main.style.opacity = 0;
+    const pre = new Image(); pre.onload = pre.onerror = () => { main.src = d.swImg; main.alt = (byHandle[d.swHandle] || {}).title + " — " + d.swShade; main.style.opacity = 1; }; pre.src = d.swImg;
+    let alt = $("img.alt", media);
+    if (d.swAlt) { if (!alt) { media.insertAdjacentHTML("beforeend", '<img class="alt" alt="" loading="lazy">'); alt = $("img.alt", media); } alt.src = d.swAlt; }
+    else if (alt) alt.remove();
+    $$("a[href]", cardEl).forEach(a => { if (a.matches(".card__media") || a.closest(".card__info")) a.href = d.swHref; });
+    $(".card__shade", cardEl).textContent = d.swShade;
+    const q = $("[data-quick]", cardEl); if (q) { q.dataset.quick = d.swHandle; if (d.swColor) q.dataset.color = d.swColor; }
+    $$("[data-qadd]", cardEl).forEach(x => x.dataset.qadd = d.swHandle);
+    const h = $("[data-heart]", cardEl); if (h) { h.dataset.heart = d.swHandle; const sv = JSON.parse(localStorage.getItem("ems-saved") || "[]"); h.setAttribute("aria-pressed", sv.includes(d.swHandle)); }
+  });
   function card(p, opts = {}) {
     const c = opts.color || null;
     const href = "product.html?p=" + p.handle + (c ? "&c=" + c : "");
