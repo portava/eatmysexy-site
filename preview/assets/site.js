@@ -156,20 +156,28 @@
   updateCount();
 
   /* ---------- product card ---------- */
+  const shadeName = c => c === "Pink" ? "Blush" : c === "Brown" ? "Mocha" : c;
+  // every colour of a multi-colour piece becomes its own card
+  const colorways = list => list.flatMap(p => p.options.Color ? p.options.Color.map(c => [p, c]) : [[p, null]]);
   function card(p, opts = {}) {
-    const alt = p.images[1] ? `<img class="alt" src="${img(p.images[1])}" alt="" loading="lazy">` : "";
+    const c = opts.color || null;
+    const href = "product.html?p=" + p.handle + (c ? "&c=" + c : "");
+    const first = c && p.colorImages && p.colorImages[c] != null ? p.images[p.colorImages[c]] : p.images[0];
+    const back = c ? (p.spin && p.spin[c] ? p.spin[c][1] : null) : p.images[1];
+    const alt = back ? `<img class="alt" src="${img(back)}" alt="" loading="lazy">` : "";
+    const shade = c ? shadeName(c) : p.shade;
     const tag = p.handle === "the-brief-trio" ? "Set of 3" : p.handle === "signature-satin-robe" ? "Signature" : opts.tag || "";
     return `<article class="card reveal">
-      <div class="card__media-wrap"><a class="card__media" href="product.html?p=${p.handle}">
+      <div class="card__media-wrap"><a class="card__media" href="${href}">
         ${tag ? `<span class="card__tag">${tag}</span>` : ""}
         ${p.spin ? `<span class="card__spin">360°</span>` : ""}
-        <img src="${img(p.images[0])}" alt="${esc(p.title + " — " + p.shade)}" loading="lazy">${alt}
+        <img src="${img(first)}" alt="${esc(p.title + " — " + shade)}" loading="lazy">${alt}
       </a>
       <button class="card__heart" data-heart="${p.handle}" aria-label="Save ${esc(p.title)}" aria-pressed="false">${ICON.heart}</button>
-      ${p.options.Color ? `<button class="card__quick" data-quick="${p.handle}">Quick add</button>` : `<div class="card__quick card__sizes"><span>Add</span>${p.options.Size.map(z => `<button data-qadd="${p.handle}" data-size="${z}">${z}</button>`).join("")}</div>`}</div>
-      <div class="card__info"><a href="product.html?p=${p.handle}"><h3 class="card__title">${esc(p.title)}</h3></a><div class="card__shade">${esc(p.shade)}</div>
+      ${p.options.Color ? `<button class="card__quick" data-quick="${p.handle}"${c ? ` data-color="${c}"` : ""}>Quick add</button>` : `<div class="card__quick card__sizes"><span>Add</span>${p.options.Size.map(z => `<button data-qadd="${p.handle}" data-size="${z}">${z}</button>`).join("")}</div>`}</div>
+      <div class="card__info"><a href="${href}"><h3 class="card__title">${esc(p.title)}</h3></a><div class="card__shade">${esc(shade)}</div>
       <div class="card__price">${money(p.price)}</div>
-      ${p.swatches && p.options.Color ? `<div class="dots">${p.swatches.map(s => `<i style="background:${s.hex}" title="${s.name}"></i>`).join("")}</div>` : ""}</div>
+      ${p.swatches && p.options.Color ? `<div class="dots">${p.swatches.map(s => `<a href="product.html?p=${p.handle}&c=${s.name}" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="${esc(p.title)} in ${shadeName(s.name)}"${s.name === c ? ' aria-current="true"' : ""}></a>`).join("")}</div>` : ""}</div>
     </article>`;
   }
   // one-tap size add on cards
@@ -184,7 +192,7 @@
     $("#modal-body").innerHTML = `<div style="display:grid;grid-template-columns:120px 1fr;gap:22px;align-items:center">
       <img src="${img(p.images[0])}" style="width:120px;aspect-ratio:4/5;object-fit:cover" alt="">
       <div><div class="eyebrow">Quick add</div><h3 class="h3" style="margin:10px 0 4px">${esc(p.title)}</h3><div class="muted">${money(p.price)}</div></div></div>
-      ${p.options.Color ? `<fieldset class="opt" style="margin-top:24px"><legend>Colour</legend><div class="sizes" data-group="Color">${p.options.Color.map((c, i) => `<button aria-pressed="${i === 0}">${c}</button>`).join("")}</div></fieldset>` : ""}
+      ${p.options.Color ? `<fieldset class="opt" style="margin-top:24px"><legend>Colour</legend><div class="sizes" data-group="Color">${p.options.Color.map((c, i) => `<button aria-pressed="${q.dataset.color ? c === q.dataset.color : i === 0}">${c}</button>`).join("")}</div></fieldset>` : ""}
       <fieldset class="opt" style="margin-top:20px"><legend>Size</legend><div class="sizes" data-group="Size">${p.options.Size.map(s => `<button>${s}</button>`).join("")}</div></fieldset>
       <button class="btn btn--block" id="qa-go">Choose a size</button>`;
     open("modal");
@@ -249,8 +257,9 @@
       if (sort === "high") list = [...list].sort((a, b) => b.price - a.price);
       $("#shop-title").innerHTML = titles[cat][0].replace(/^(The )?(\w+)$/, (m, a, w) => (a || "") + `<em>${w}</em>`);
       $("#shop-lede").textContent = titles[cat][1];
-      $("#count").textContent = list.length + (list.length === 1 ? " piece" : " pieces");
-      $("#grid").innerHTML = list.map(p => card(p)).join("");
+      const ways = colorways(list);
+      $("#count").textContent = list.length + (list.length === 1 ? " style" : " styles") + " · " + ways.length + " colourways";
+      $("#grid").innerHTML = ways.map(([p, c]) => card(p, { color: c })).join("");
       $$(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.c === cat));
       reveal();
     };
@@ -262,11 +271,14 @@
   if (page === "product") {
     const p = byHandle[new URLSearchParams(location.search).get("p")] || P[0];
     document.title = p.title + " — Eat My Sexy";
-    const sel = { Color: p.options.Color ? p.options.Color[0] : null, Size: null };
+    const cParam = new URLSearchParams(location.search).get("c");
+    const sel = { Color: p.options.Color ? (p.options.Color.includes(cParam) ? cParam : p.options.Color[0]) : null, Size: null };
     const catName = { tops: "Tops", robes: "Robes", intimates: "Intimates" }[p.category];
     $("#crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html?c=${p.category}">${catName}</a> / ${esc(p.title)}`;
-    $("#gallery").innerHTML = p.images.map((f, i) => `<img src="${img(f)}" alt="${esc(p.title)} image ${i + 1}" ${i ? 'loading="lazy"' : ""}>`).join("");
-    $("#gdots").innerHTML = p.images.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
+    const startIdx = sel.Color && p.colorImages && p.colorImages[sel.Color] != null ? p.colorImages[sel.Color] : 0;
+    const gImgs = [p.images[startIdx], ...p.images.filter((_, i) => i !== startIdx)];
+    $("#gallery").innerHTML = gImgs.map((f, i) => `<img src="${img(f)}" alt="${esc(p.title)} image ${i + 1}" ${i ? 'loading="lazy"' : ""}>`).join("");
+    $("#gdots").innerHTML = gImgs.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
     const spinIcon = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>';
     const gwrap = $("#gallery").parentElement; gwrap.classList.add("gallery-wrap");
     gwrap.insertAdjacentHTML("afterbegin", `<button class="spin-btn" id="spin-btn" hidden>${spinIcon}<span>360° view</span></button>`);
@@ -302,11 +314,11 @@
         <details><summary>Shipping &amp; returns</summary><div class="acc-body">${p.finalSale ? "<b>Final sale.</b> For hygiene reasons this item can’t be returned or exchanged. " : ""}See our <a href="contact.html#faq" style="text-decoration:underline">shipping &amp; returns FAQ</a>.</div></details>
       </div>`;
     const color = $("#color-name");
-    $$("[data-color]").forEach(b => b.addEventListener("click", () => {
-      sel.Color = b.dataset.color; $$("[data-color]").forEach(x => x.setAttribute("aria-pressed", x === b)); syncSpin();
+    $$("#buy [data-color]").forEach(b => b.addEventListener("click", () => {
+      sel.Color = b.dataset.color; history.replaceState(null, "", "product.html?p=" + p.handle + "&c=" + sel.Color); $$("#buy [data-color]").forEach(x => x.setAttribute("aria-pressed", x === b)); syncSpin();
       color.textContent = sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color;
       const idx = p.colorImages && p.colorImages[sel.Color];
-      if (idx != null) { const t = g.children[idx]; innerWidth < 900 ? g.scrollTo({ left: t.offsetLeft - g.offsetLeft - 20, behavior: "smooth" }) : g.prepend(t); }
+      if (idx != null) { const t = [...g.children].find(im => im.getAttribute("src") === img(p.images[idx])); innerWidth < 900 ? g.scrollTo({ left: t.offsetLeft - g.offsetLeft - 20, behavior: "smooth" }) : g.prepend(t); }
     }));
     $$("#sizes button").forEach(b => b.addEventListener("click", () => {
       sel.Size = b.textContent; $$("#sizes button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -318,7 +330,9 @@
     });
     $("#sg-open").addEventListener("click", () => { $("#modal-body").innerHTML = sizeBlock(p.sizeGuide) + `<p style="margin-top:20px"><a class="link" href="size-guide.html">Full size guide</a></p>`; open("modal"); });
     syncSpin();
-    $("#related").innerHTML = P.filter(x => x.handle !== p.handle).sort((a, b) => (b.category === p.category) - (a.category === p.category)).slice(0, 4).map(x => card(x)).join("");
+    const others = colorways(P.filter(x => x.handle !== p.handle).sort((a, b) => (b.category === p.category) - (a.category === p.category)));
+    const sameOther = p.options.Color ? p.options.Color.filter(c => c !== sel.Color).map(c => [p, c]) : [];
+    $("#related").innerHTML = [...sameOther, ...others].slice(0, 4).map(([x, c]) => card(x, { color: c })).join("");
   }
 
   if (page === "lookbook") {

@@ -138,7 +138,7 @@
       <button class="btn" id="st-add">Select a size</button></div></div>`);
     const st = $("#sticky");
     const syncSticky = () => {
-      const size = $("#sizes [aria-pressed='true']"), col = $("[data-color][aria-pressed='true']");
+      const size = $("#sizes [aria-pressed='true']"), col = $("#buy [data-color][aria-pressed='true']");
       $("#st-meta").textContent = [col ? shadeOf(col.dataset.color) : p.shade, size && size.textContent, money(p.price)].filter(Boolean).join(" · ");
       $("#st-add").textContent = size ? "Add to bag" : "Select a size";
     };
