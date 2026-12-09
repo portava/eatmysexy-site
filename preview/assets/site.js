@@ -1,0 +1,328 @@
+/* Eat My Sexy preview: shared layout, bag, product cards and page logic.
+   Static preview only: the bag lives in this browser's localStorage and checkout is not connected.
+   In the Shopify theme these parts become Liquid sections + Shopify's cart. */
+(function () {
+  const P = window.EMS_PRODUCTS || [];
+  const byHandle = Object.fromEntries(P.map(p => [p.handle, p]));
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const money = n => "$" + Number(n).toFixed(2);
+  const img = f => "img/" + f;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const page = document.body.dataset.page;
+
+  const ICON = {
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
+    user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4.1-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>',
+    bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
+    menu: '<svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>'
+  };
+
+  /* ---------- layout ---------- */
+  const NAV = [["shop.html", "Shop all", "shop"], ["shop.html?c=tops", "Tops", "tops"], ["shop.html?c=robes", "Robes", "robes"], ["shop.html?c=intimates", "Intimates", "intimates"], ["lookbook.html", "Lookbook", "lookbook"]];
+  const current = page === "shop" ? (new URLSearchParams(location.search).get("c") || "shop") : page;
+
+  document.body.insertAdjacentHTML("afterbegin", `
+    <a class="sr" href="#main">Skip to content</a>
+    <div class="announce">10% off your first order &nbsp;&middot;&nbsp; <a href="index.html#join">Join the inner circle</a></div>
+    <header class="header" id="hdr">
+      <div class="wrap header__row">
+        <nav class="nav" aria-label="Main">${NAV.slice(0, 4).map(([h, t, k]) => `<a href="${h}"${k === current ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+        <button class="icon-btn menu-btn" data-open="menu" aria-label="Open menu">${ICON.menu}</button>
+        <a href="index.html" class="logo-link" aria-label="Eat My Sexy home"><span class="logo"></span></a>
+        <div class="tools">
+          <nav class="nav" aria-label="Secondary" style="margin-right:18px;align-items:center"><a href="lookbook.html"${current === "lookbook" ? ' aria-current="page"' : ""}>Lookbook</a></nav>
+          <button class="icon-btn" aria-label="Search" data-toast="Search opens Shopify's predictive search in the live theme">${ICON.search}</button>
+          <button class="icon-btn hide-sm" aria-label="Account" data-toast="Account links to Shopify customer accounts in the live theme">${ICON.user}</button>
+          <button class="icon-btn" data-open="bag" aria-label="Open bag">${ICON.bag}<span class="bag-count" data-n="0">0</span></button>
+        </div>
+      </div>
+    </header>
+    <div class="scrim" id="scrim"></div>
+    <aside class="drawer drawer--left" id="menu" aria-label="Menu">
+      <div class="drawer__head"><span class="eyebrow">Menu</span><button class="icon-btn" data-close aria-label="Close menu">${ICON.close}</button></div>
+      <div class="drawer__body">
+        <div class="menu-links">
+          ${NAV.map(([h, t], i) => `<a href="${h}">${t}<small>0${i + 1}</small></a>`).join("")}
+          <a href="about.html"><em>Our story</em><small>06</small></a>
+        </div>
+        <div class="menu-sub"><a href="size-guide.html">Size guide</a><a href="contact.html">Contact &amp; FAQ</a><a href="#" data-toast="Account links to Shopify customer accounts in the live theme">Account</a></div>
+      </div>
+    </aside>
+    <aside class="drawer drawer--right" id="bag" aria-label="Your bag">
+      <div class="drawer__head"><span class="eyebrow">Your bag</span><button class="icon-btn" data-close aria-label="Close bag">${ICON.close}</button></div>
+      <div class="drawer__body" id="bag-body"></div>
+      <div class="drawer__foot" id="bag-foot"></div>
+    </aside>
+    <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="modal__box"><button class="icon-btn modal__close" data-close aria-label="Close">${ICON.close}</button><div id="modal-body"></div></div></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="preview-flag">Design preview</div>
+  `);
+  const main = $("main");
+  if (main && !main.id) main.id = "main";
+
+  document.body.insertAdjacentHTML("beforeend", `
+    <footer class="footer">
+      <div class="wrap">
+        <div class="footer__grid">
+          <div><h5>The house</h5><p>Soft life essentials. Bold confidence. From satin robes and intimates to baby tees and tanks, Eat My Sexy brings a little indulgence to your everyday.</p></div>
+          <div><h5>Shop</h5><ul><li><a href="shop.html">Shop all</a></li><li><a href="shop.html?c=tops">Tops</a></li><li><a href="shop.html?c=robes">Robes</a></li><li><a href="shop.html?c=intimates">Intimates</a></li><li><a href="lookbook.html">Lookbook</a></li></ul></div>
+          <div><h5>Help</h5><ul><li><a href="size-guide.html">Size guide</a></li><li><a href="contact.html#faq">FAQ</a></li><li><a href="contact.html">Contact us</a></li><li><a href="contact.html#faq">Shipping &amp; returns</a></li></ul></div>
+          <div><h5>Eat My Sexy</h5><ul><li><a href="about.html">Our story</a></li><li><a href="index.html#join">Inner circle</a></li><li><a href="#" data-toast="Add your Instagram link in the theme settings">Instagram</a></li><li><a href="#" data-toast="Add your TikTok link in the theme settings">TikTok</a></li></ul></div>
+        </div>
+        <div class="footer__mark" role="img" aria-label="Eat My Sexy"></div>
+        <div class="footer__base"><span>© 2026 Eat My Sexy</span><div class="pay"><span>Shop Pay</span><span>Visa</span><span>Mastercard</span><span>Amex</span><span>Apple Pay</span></div></div>
+      </div>
+    </footer>`);
+
+  // sticky header shadow
+  const hdr = $("#hdr");
+  if (page === "home") document.body.classList.add("is-home");
+  const onScroll = () => hdr.classList.toggle("solid", page !== "home" || scrollY > innerHeight * 0.72);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+  /* ---------- drawers + modal ---------- */
+  const scrim = $("#scrim");
+  let lastFocus = null;
+  function open(id) {
+    closeAll(); lastFocus = document.activeElement;
+    const el = $("#" + id); el.classList.add("on");
+    if (id !== "modal") scrim.classList.add("on");
+    document.body.style.overflow = "hidden";
+    setTimeout(() => (el.querySelector("[data-close]") || el).focus(), 50);
+  }
+  function closeAll() {
+    $$(".drawer.on, .modal.on").forEach(e => e.classList.remove("on"));
+    scrim.classList.remove("on"); document.body.style.overflow = "";
+    if (lastFocus) { lastFocus.focus?.(); lastFocus = null; }
+  }
+  document.addEventListener("click", e => {
+    const o = e.target.closest("[data-open]"); if (o) { e.preventDefault(); if (o.dataset.open === "bag") renderBag(); open(o.dataset.open); return; }
+    if (e.target.closest("[data-close]") || e.target === scrim || e.target.id === "modal") { closeAll(); return; }
+    const t = e.target.closest("[data-toast]"); if (t) { e.preventDefault(); toast(t.dataset.toast); }
+  });
+  addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
+
+  let toastT;
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+
+  /* ---------- bag (preview only) ---------- */
+  const KEY = "ems-bag";
+  const getBag = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+  const setBag = b => { localStorage.setItem(KEY, JSON.stringify(b)); updateCount(); };
+  function updateCount() { const n = getBag().reduce((a, l) => a + l.q, 0); $$(".bag-count").forEach(c => { c.textContent = n; c.dataset.n = n; }); }
+  function addToBag(handle, variant) {
+    const b = getBag(); const key = handle + "|" + variant;
+    const line = b.find(l => l.k === key);
+    line ? line.q++ : b.push({ k: key, h: handle, v: variant, q: 1 });
+    setBag(b); renderBag(); open("bag");
+  }
+  function renderBag() {
+    const b = getBag(), body = $("#bag-body"), foot = $("#bag-foot");
+    if (!b.length) {
+      body.innerHTML = `<div class="bag-empty"><p>Your bag is empty.</p><a class="btn" href="shop.html">Discover the collection</a></div>`;
+      foot.innerHTML = ""; return;
+    }
+    let sub = 0;
+    body.innerHTML = b.map((l, i) => {
+      const p = byHandle[l.h]; if (!p) return ""; sub += p.price * l.q;
+      const col = { Blush: "Pink", Mocha: "Brown" }[l.v.split(" / ")[0]] || l.v.split(" / ")[0];
+      const thumb = p.images[(p.colorImages && p.colorImages[col]) || 0];
+      return `<div class="line-item"><img src="${img(thumb)}" alt=""><div><h4>${esc(p.title)}</h4><div class="meta">${esc(l.v)}</div>
+        <div class="qty"><button data-q="${i}" data-d="-1" aria-label="Decrease">−</button><span>${l.q}</span><button data-q="${i}" data-d="1" aria-label="Increase">+</button></div></div>
+        <div style="display:grid;justify-items:end;gap:10px"><span>${money(p.price * l.q)}</span><button class="remove" data-rm="${i}">Remove</button></div></div>`;
+    }).join("");
+    foot.innerHTML = `<div class="subtotal"><span>Subtotal</span><span>${money(sub)}</span></div>
+      <p class="fineprint" style="margin:0">Taxes, shipping and your 10% first-order code are applied at checkout.</p>
+      <button class="btn btn--block" data-toast="Checkout goes to Shopify's secure checkout in the live theme">Checkout</button>
+      <div class="shoppay" data-toast="Shop Pay express checkout appears here in the live theme">Buy with <b>shop</b></div>`;
+  }
+  $("#bag").addEventListener("click", e => {
+    const q = e.target.closest("[data-q]"), rm = e.target.closest("[data-rm]"); const b = getBag();
+    if (q) { const l = b[+q.dataset.q]; l.q += +q.dataset.d; if (l.q < 1) b.splice(+q.dataset.q, 1); setBag(b); renderBag(); }
+    if (rm) { b.splice(+rm.dataset.rm, 1); setBag(b); renderBag(); }
+  });
+  updateCount();
+
+  /* ---------- product card ---------- */
+  function card(p, opts = {}) {
+    const alt = p.images[1] ? `<img class="alt" src="${img(p.images[1])}" alt="" loading="lazy">` : "";
+    const tag = p.handle === "the-brief-trio" ? "Set of 3" : p.handle === "signature-satin-robe" ? "Signature" : opts.tag || "";
+    return `<article class="card reveal">
+      <div class="card__media-wrap"><a class="card__media" href="product.html?p=${p.handle}">
+        ${tag ? `<span class="card__tag">${tag}</span>` : ""}
+        ${p.spin ? `<span class="card__spin">360°</span>` : ""}
+        <img src="${img(p.images[0])}" alt="${esc(p.title + " — " + p.shade)}" loading="lazy">${alt}
+      </a>
+      <button class="card__quick" data-quick="${p.handle}">Quick add</button></div>
+      <div class="card__info"><a href="product.html?p=${p.handle}"><h3 class="card__title">${esc(p.title)}</h3></a><div class="card__shade">${esc(p.shade)}</div>
+      <div class="card__price">${money(p.price)}</div>
+      ${p.swatches && p.options.Color ? `<div class="dots">${p.swatches.map(s => `<i style="background:${s.hex}" title="${s.name}"></i>`).join("")}</div>` : ""}</div>
+    </article>`;
+  }
+  // quick add opens a tiny size picker in the modal
+  document.addEventListener("click", e => {
+    const q = e.target.closest("[data-quick]"); if (!q) return;
+    const p = byHandle[q.dataset.quick];
+    $("#modal-body").innerHTML = `<div style="display:grid;grid-template-columns:120px 1fr;gap:22px;align-items:center">
+      <img src="${img(p.images[0])}" style="width:120px;aspect-ratio:4/5;object-fit:cover" alt="">
+      <div><div class="eyebrow">Quick add</div><h3 class="h3" style="margin:10px 0 4px">${esc(p.title)}</h3><div class="muted">${money(p.price)}</div></div></div>
+      ${p.options.Color ? `<fieldset class="opt" style="margin-top:24px"><legend>Colour</legend><div class="sizes" data-group="Color">${p.options.Color.map((c, i) => `<button aria-pressed="${i === 0}">${c}</button>`).join("")}</div></fieldset>` : ""}
+      <fieldset class="opt" style="margin-top:20px"><legend>Size</legend><div class="sizes" data-group="Size">${p.options.Size.map(s => `<button>${s}</button>`).join("")}</div></fieldset>
+      <button class="btn btn--block" id="qa-go">Choose a size</button>`;
+    open("modal");
+    const box = $("#modal-body");
+    box.addEventListener("click", ev => {
+      const b = ev.target.closest(".sizes button"); if (b) { $$("button", b.parentElement).forEach(x => x.setAttribute("aria-pressed", x === b)); const s = $('[data-group="Size"] [aria-pressed="true"]', box); $("#qa-go").textContent = s ? "Add to bag — " + money(p.price) : "Choose a size"; }
+      if (ev.target.id === "qa-go") {
+        const s = $('[data-group="Size"] [aria-pressed="true"]', box); if (!s) { toast("Please select a size"); return; }
+        const c = $('[data-group="Color"] [aria-pressed="true"]', box);
+        closeAll(); addToBag(p.handle, (c ? c.textContent + " / " : (p.options.Color ? "" : p.shade + " / ")) + s.textContent);
+      }
+    });
+  });
+
+  /* ---------- size data (from the store's size-guide images) ---------- */
+  const SIZE = {
+    tee: { name: "Fitted Baby Tee", note: "Fitted • cropped length. Measurements are of the unstretched garment, not your body. Chest is the full circumference. Compare with a similar stretchy tee that fits you well.", cols: ["Size", "Chest", "Shoulder", "Sleeve", "Length"], rows: [["XS", 29.9, 13.4, 5.9, 16.5], ["S", 31.5, 13.8, 6.1, 16.9], ["M", 33.1, 14.2, 6.3, 17.3], ["L", 34.6, 14.6, 6.5, 17.7], ["XL", 36.2, 15.0, 6.7, 18.1], ["2XL", 37.8, 15.4, 6.9, 18.5], ["3XL", 39.4, 15.7, 7.1, 18.9]] },
+    tank: { name: "Cotton Crop Tank", note: "Cropped length • generous stretch. Measurements are of the unstretched garment. Consider sizing down for a closer fit.", cols: ["Size", "Chest", "Length"], rows: [["XS", 29.9, 16.5], ["S", 31.5, 16.9], ["M", 33.1, 17.3], ["L", 34.6, 17.7], ["XL", 36.2, 18.1], ["2XL", 37.8, 18.5], ["3XL", 39.4, 18.9]] },
+    robe: { name: "Signature Satin Robe", note: "Runs small. These are robe measurements, not body measurements. Allow extra room for a comfortable wrap — if you're between sizes, choose the larger size. All sizes are the same length.", cols: ["Size", "Chest", "Shoulder", "Length"], rows: [["M", 42.1, 15.6, 43.3], ["L", 43.7, 15.9, 43.3], ["XL", 45.3, 16.3, 43.3]] },
+    intimates: { name: "Seamless Intimates", note: "Thong and cheeky come in S, M and L with medium stretch. Intimates are final sale, so message us if you're unsure about your size.", cols: [], rows: [] }
+  };
+  function sizeTable(key, unit = "in") {
+    const d = SIZE[key];
+    if (!d.rows.length) return `<p class="muted" style="margin:20px 0 0">Measurement chart coming soon. <span class="draft">Needs your numbers</span></p>`;
+    const f = v => typeof v === "number" ? (unit === "in" ? v.toFixed(1) + "″" : (v * 2.54).toFixed(1) + " cm") : v;
+    return `<table class="sizes-table"><thead><tr>${d.cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${d.rows.map(r => `<tr>${r.map(v => `<td>${f(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+  function sizeBlock(key) {
+    const d = SIZE[key];
+    return `<div class="eyebrow">Size guide</div><div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px">
+      <h3 class="h3">${d.name}</h3>${d.rows.length ? `<div class="unit-toggle" data-unit-for="${key}"><button aria-pressed="true" data-u="in">in</button><button aria-pressed="false" data-u="cm">cm</button></div>` : ""}</div>
+      <div data-table="${key}">${sizeTable(key)}</div><p class="muted" style="font-size:14px;margin:0">${d.note}</p>
+      ${d.rows.length ? `<p class="muted" style="font-size:12px;margin-top:10px">Allow 1–3 cm (0.4–1.2″) variation from manual measurement.</p>` : ""}`;
+  }
+  document.addEventListener("click", e => {
+    const u = e.target.closest("[data-unit-for] button"); if (!u) return;
+    const wrap = u.parentElement, key = wrap.dataset.unitFor;
+    $$("button", wrap).forEach(b => b.setAttribute("aria-pressed", b === u));
+    $(`[data-table="${key}"]`, wrap.closest(".size-card, .modal__box")).innerHTML = sizeTable(key, u.dataset.u);
+  });
+
+  /* ---------- pages ---------- */
+  if (page === "home") {
+    const best = ["soft-spoiled-sexy-fitted-baby-tee-pink", "signature-satin-robe", "eat-my-sexy-fitted-baby-tee-black", "the-brief-trio"];
+    $("#bestsellers").innerHTML = best.map(h => card(byHandle[h])).join("");
+    const robeImg = { Black: "robe-1.jpg", Pink: "robe-3.jpg", White: "robe-6.jpg" };
+    $$("#robe-swatches button").forEach(b => b.addEventListener("click", () => {
+      $$("#robe-swatches button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      const m = $("#robe-main"); m.style.opacity = 0; setTimeout(() => { m.src = img(robeImg[b.dataset.c]); m.style.opacity = 1; }, 300);
+      $("#robe-shade").textContent = b.dataset.c === "Pink" ? "Blush" : b.dataset.c;
+    }));
+    $("#join-form").addEventListener("submit", e => { e.preventDefault(); e.target.outerHTML = `<p class="form-ok">Welcome to the inner circle. Your 10% code is on its way.</p>`; });
+  }
+
+  if (page === "shop") {
+    const params = new URLSearchParams(location.search);
+    let cat = params.get("c") || "all", sort = "featured";
+    const titles = { all: ["The collection", "Everything soft, spoiled and a little sexy."], tops: ["Tops", "Fitted, embroidered baby tees and crop tanks in blush and black."], robes: ["Robes", "Satin for slow mornings, getting ready and winding down."], intimates: ["Intimates", "Seamless thongs and cheekies, soft on your skin."] };
+    const draw = () => {
+      let list = P.filter(p => cat === "all" || p.category === cat);
+      if (sort === "low") list = [...list].sort((a, b) => a.price - b.price);
+      if (sort === "high") list = [...list].sort((a, b) => b.price - a.price);
+      $("#shop-title").innerHTML = titles[cat][0].replace(/^(The )?(\w+)$/, (m, a, w) => (a || "") + `<em>${w}</em>`);
+      $("#shop-lede").textContent = titles[cat][1];
+      $("#count").textContent = list.length + (list.length === 1 ? " piece" : " pieces");
+      $("#grid").innerHTML = list.map(p => card(p)).join("");
+      $$(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.c === cat));
+      reveal();
+    };
+    $$(".chip").forEach(c => c.addEventListener("click", () => { cat = c.dataset.c; history.replaceState(null, "", cat === "all" ? "shop.html" : "shop.html?c=" + cat); draw(); }));
+    $("#sort").addEventListener("change", e => { sort = e.target.value; draw(); });
+    draw();
+  }
+
+  if (page === "product") {
+    const p = byHandle[new URLSearchParams(location.search).get("p")] || P[0];
+    document.title = p.title + " — Eat My Sexy";
+    const sel = { Color: p.options.Color ? p.options.Color[0] : null, Size: null };
+    const catName = { tops: "Tops", robes: "Robes", intimates: "Intimates" }[p.category];
+    $("#crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html?c=${p.category}">${catName}</a> / ${esc(p.title)}`;
+    $("#gallery").innerHTML = p.images.map((f, i) => `<img src="${img(f)}" alt="${esc(p.title)} image ${i + 1}" ${i ? 'loading="lazy"' : ""}>`).join("");
+    $("#gdots").innerHTML = p.images.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
+    const spinIcon = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>';
+    const gwrap = $("#gallery").parentElement; gwrap.classList.add("gallery-wrap");
+    gwrap.insertAdjacentHTML("afterbegin", `<button class="spin-btn" id="spin-btn" hidden>${spinIcon}<span>360° view</span></button>`);
+    const spinFrames = () => p.spin && (p.spin[sel.Color] || p.spin.default);
+    const syncSpin = () => { $("#spin-btn").hidden = !spinFrames(); };
+    $("#spin-btn").addEventListener("click", () => {
+      const shade = sel.Color ? (sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color) : p.shade;
+      if (window.EMSSpin) EMSSpin.open(spinFrames(), p.title + " — " + shade, "img/");
+    });
+    const g = $("#gallery");
+    g.addEventListener("scroll", () => { const i = Math.round(g.scrollLeft / (g.firstElementChild.offsetWidth + 8)); $$("#gdots i").forEach((d, j) => d.classList.toggle("on", i === j)); }, { passive: true });
+    g.addEventListener("click", e => { if (e.target.tagName !== "IMG" || innerWidth < 900) return; $("#modal-body").innerHTML = `<img src="${e.target.src}" style="width:100%" alt="">`; open("modal"); });
+
+    let colorHtml = "";
+    if (p.options.Color) {
+      colorHtml = `<fieldset class="opt"><legend>Colour <span id="color-name">${sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color}</span></legend><div class="swatches">${p.swatches.map(s => `<button aria-pressed="${s.name === sel.Color}" data-color="${s.name}" style="background:${s.hex}" aria-label="${s.name}"></button>`).join("")}</div></fieldset>`;
+    } else if (p.swatches) {
+      colorHtml = `<fieldset class="opt"><legend>Colour <span>${p.shade}</span></legend><div class="swatches">${p.swatches.map(s => `<a href="product.html?p=${s.link}" aria-current="${s.link === p.handle}" style="background:${s.hex}" aria-label="${s.name}"></a>`).join("")}</div></fieldset>`;
+    }
+    $("#buy").innerHTML = `
+      <div class="eyebrow">${catName}</div>
+      <h1 class="display">${esc(p.title)}</h1>
+      <div class="buy__price">${money(p.price)}</div>
+      <div class="installments">or 4 interest-free payments of ${money(p.price / 4)} with <b>Shop Pay</b></div>
+      ${colorHtml}
+      <fieldset class="opt"><legend>Size <button type="button" id="sg-open">Size guide</button></legend><div class="sizes" id="sizes">${p.options.Size.map(s => `<button type="button">${s}</button>`).join("")}</div></fieldset>
+      ${p.handle === "signature-satin-robe" ? `<div class="fit-callout">This style runs small — we recommend sizing up.</div>` : ""}
+      <div class="buy__actions"><button class="btn btn--block" id="add">Select a size</button><div class="shoppay" data-toast="Shop Pay express checkout appears here in the live theme">Buy with <b>shop</b></div><div class="buy__msg" id="msg"></div></div>
+      <p class="lede" style="font-size:16px;margin:0 0 26px">${esc(p.lede)}</p>
+      <div class="accordion">
+        <details open><summary>Details</summary><div class="acc-body"><ul>${p.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul></div></details>
+        <details><summary>Fit</summary><div class="acc-body">${esc(p.fit)}${p.note ? `<p style="margin:10px 0 0">${esc(p.note)}</p>` : ""}</div></details>
+        <details><summary>Shipping &amp; returns</summary><div class="acc-body">${p.finalSale ? "<b>Final sale.</b> For hygiene reasons this item can’t be returned or exchanged. " : ""}See our <a href="contact.html#faq" style="text-decoration:underline">shipping &amp; returns FAQ</a>.</div></details>
+      </div>`;
+    const color = $("#color-name");
+    $$("[data-color]").forEach(b => b.addEventListener("click", () => {
+      sel.Color = b.dataset.color; $$("[data-color]").forEach(x => x.setAttribute("aria-pressed", x === b)); syncSpin();
+      color.textContent = sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color;
+      const idx = p.colorImages && p.colorImages[sel.Color];
+      if (idx != null) { const t = g.children[idx]; innerWidth < 900 ? g.scrollTo({ left: t.offsetLeft - g.offsetLeft - 20, behavior: "smooth" }) : g.prepend(t); }
+    }));
+    $$("#sizes button").forEach(b => b.addEventListener("click", () => {
+      sel.Size = b.textContent; $$("#sizes button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      $("#add").textContent = "Add to bag — " + money(p.price); $("#msg").textContent = "";
+    }));
+    $("#add").addEventListener("click", () => {
+      if (!sel.Size) { $("#msg").textContent = "Please select a size"; return; }
+      addToBag(p.handle, (sel.Color ? (sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color) : p.shade) + " / " + sel.Size);
+    });
+    $("#sg-open").addEventListener("click", () => { $("#modal-body").innerHTML = sizeBlock(p.sizeGuide) + `<p style="margin-top:20px"><a class="link" href="size-guide.html">Full size guide</a></p>`; open("modal"); });
+    syncSpin();
+    $("#related").innerHTML = P.filter(x => x.handle !== p.handle).sort((a, b) => (b.category === p.category) - (a.category === p.category)).slice(0, 4).map(x => card(x)).join("");
+  }
+
+  if (page === "lookbook") {
+    $("#lookbook").innerHTML = EMS_LOOKS.map((l, i) => `<figure class="reveal"><img src="${img(l.img)}" alt="${esc(l.caption)}" loading="lazy"><figcaption><small>Look 0${i + 1}</small><b>${esc(l.title)}</b><p>${esc(l.caption)}</p><div class="shop-links">${l.shop.map(h => `<a href="product.html?p=${h}">${esc(byHandle[h].title)} — ${money(byHandle[h].price)}</a>`).join("")}</div></figcaption></figure>`).join("");
+  }
+
+  if (page === "size") {
+    const show = k => { $("#size-card").innerHTML = sizeBlock(k); $$(".tabs .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.k === k)); };
+    $$(".tabs .chip").forEach(c => c.addEventListener("click", () => { show(c.dataset.k); history.replaceState(null, "", "#" + c.dataset.k); }));
+    show(SIZE[location.hash.slice(1)] ? location.hash.slice(1) : "tee");
+  }
+
+  if (page === "contact") {
+    $("#contact-form").addEventListener("submit", e => { e.preventDefault(); e.target.innerHTML = `<p class="h3" style="font-style:italic">Thank you. We'll be in touch shortly.</p><p class="muted">Preview only: in the live theme this sends to your Shopify inbox.</p>`; });
+  }
+
+  /* ---------- reveal on scroll ---------- */
+  function reveal() {
+    const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    $$(".reveal:not(.in)").forEach(el => io.observe(el));
+  }
+  reveal();
+})();
