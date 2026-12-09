@@ -108,7 +108,7 @@ window.EMS_PRODUCTS = [
     shade: "Black, Blush & Beige",
     category: "intimates",
     price: 36,
-    images: ["trio-1.jpg", "trio-2.jpg", "cheeky-3.jpg"],
+    images: ["trio-1.jpg", "trio-2.jpg", "cheeky-3.jpg", "cheeky-1.jpg", "cheeky-beige.jpg"], setImages: { Black: 2, Pink: 3, Beige: 4 },
     options: { Size: ["S", "M", "L"] },
     sizeGuide: "intimates",
     finalSale: true,

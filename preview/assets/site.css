@@ -609,3 +609,6 @@ table.sizes-table { width: 100%; border-collapse: collapse; margin: 30px 0; }
 .dots span { cursor: default; }
 .card__media img:not(.alt) { transition: opacity .35s var(--ease), transform 1.6s var(--ease); }
 @media (max-width: 640px) { .dots { gap: 14px; } .dots .sw { width: 16px; height: 16px; } }
+
+/* wide flat-lay photos (the trio) are shown whole, not cropped */
+.card__media img.wide, .gallery img.wide, .sres img.wide, .upsell__item img.wide, .line-item img.wide { object-fit: contain; background: #fcf6f0; }

@@ -164,7 +164,7 @@
     const sw = p.swatches || [];
     // each dot carries what the card needs to show that colour, so tapping it swaps the card in place
     const btn = (s, d, on) => `<button type="button" class="sw" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="Show ${esc(d.title)} in ${shadeName(s.name)}" aria-pressed="${on}"
-      data-sw-img="${img(d.first)}" data-sw-alt="${d.back ? img(d.back) : ""}" data-sw-shade="${esc(shadeName(s.name))}" data-sw-href="${d.href}" data-sw-handle="${d.handle}" data-sw-color="${d.color || ""}"></button>`;
+      data-sw-img="${img(d.first)}" data-sw-alt="${d.back ? img(d.back) : ""}" data-sw-shade="${esc(d.shade || shadeName(s.name))}" data-sw-href="${d.href}" data-sw-handle="${d.handle}" data-sw-color="${d.color || ""}"></button>`;
     if (p.options.Color) {
       const on = c || p.options.Color[0];
       return `<div class="dots">${sw.map(s => btn(s, { title: p.title, handle: p.handle, color: s.name, href: `product.html?p=${p.handle}&c=${s.name}`,
@@ -173,7 +173,9 @@
     }
     if (sw.some(s => s.link)) // same style sold as separate products (the baby tees)
       return `<div class="dots">${sw.map(s => { const q = byHandle[s.link]; return q ? btn(s, { title: q.title, handle: q.handle, href: `product.html?p=${q.handle}`, first: q.images[0], back: q.images[1] }, q.handle === p.handle) : ""; }).join("")}</div>`;
-    if (sw.length) // a set (all colours included) or a single colour
+    if (p.set && p.setImages) // a set: each dot shows that piece; tap it again to see the whole set
+      return `<div class="dots" data-set-img="${img(p.images[0])}" data-set-alt="${p.images[1] ? img(p.images[1]) : ""}" data-set-shade="${esc(p.shade)}">${sw.map(s => btn(s, { title: p.title, handle: p.handle, href: `product.html?p=${p.handle}`, first: p.images[p.setImages[s.name]], shade: shadeName(s.name) + " · one of three" }, false)).join("")}</div>`;
+    if (sw.length) // a single colour
       return `<div class="dots" title="${esc(p.shade)}">${sw.map(s => `<span style="background:${s.hex}" aria-label="${shadeName(s.name)}"${p.set ? "" : ' aria-current="true"'}></span>`).join("")}</div>`;
     return "";
   }
@@ -181,8 +183,11 @@
   document.addEventListener("click", e => {
     const b = e.target.closest(".dots .sw"); if (!b) return;
     e.preventDefault();
-    const cardEl = b.closest(".card"), d = b.dataset, media = $(".card__media", cardEl);
-    $$(".dots .sw", cardEl).forEach(x => x.setAttribute("aria-pressed", x === b));
+    const cardEl = b.closest(".card"), media = $(".card__media", cardEl), wrap = b.parentElement;
+    const back = wrap.dataset.setImg && b.getAttribute("aria-pressed") === "true";
+    const d = back ? { swImg: wrap.dataset.setImg, swAlt: wrap.dataset.setAlt, swShade: wrap.dataset.setShade, swHref: b.dataset.swHref, swHandle: b.dataset.swHandle, swColor: "" } : b.dataset;
+    if (back) { b.setAttribute("aria-pressed", "false"); }
+    if (!back) $$(".dots .sw", cardEl).forEach(x => x.setAttribute("aria-pressed", x === b));
     const main = $("img:not(.alt)", media);
     main.style.opacity = 0;
     const pre = new Image(); pre.onload = pre.onerror = () => { main.src = d.swImg; main.alt = (byHandle[d.swHandle] || {}).title + " — " + d.swShade; main.style.opacity = 1; }; pre.src = d.swImg;
@@ -331,6 +336,8 @@
     let colorHtml = "";
     if (p.options.Color) {
       colorHtml = `<fieldset class="opt"><legend>Colour <span id="color-name">${sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color}</span></legend><div class="swatches">${p.swatches.map(s => `<button aria-pressed="${s.name === sel.Color}" data-color="${s.name}" style="background:${s.hex}" aria-label="${s.name}"></button>`).join("")}</div></fieldset>`;
+    } else if (p.set && p.setImages) {
+      colorHtml = `<fieldset class="opt"><legend>In the set <span id="set-name">${esc(p.shade)}</span></legend><div class="swatches">${p.swatches.map(s => `<button type="button" aria-pressed="false" data-setc="${s.name}" style="background:${s.hex}" aria-label="See the ${shadeName(s.name)} piece"></button>`).join("")}</div></fieldset>`;
     } else if (p.swatches && p.swatches.some(s => s.link)) {
       colorHtml = `<fieldset class="opt"><legend>Colour <span>${p.shade}</span></legend><div class="swatches">${p.swatches.map(s => `<a href="product.html?p=${s.link}" aria-current="${s.link === p.handle}" style="background:${s.hex}" aria-label="${s.name}"></a>`).join("")}</div></fieldset>`;
     }
@@ -355,6 +362,14 @@
       color.textContent = sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color;
       const idx = p.colorImages && p.colorImages[sel.Color];
       if (idx != null) { const t = [...g.children].find(im => im.getAttribute("src") === img(p.images[idx])); innerWidth < 900 ? g.scrollTo({ left: t.offsetLeft - g.offsetLeft - 20, behavior: "smooth" }) : g.prepend(t); }
+    }));
+    $$("#buy [data-setc]").forEach(b => b.addEventListener("click", () => {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      $$("#buy [data-setc]").forEach(x => x.setAttribute("aria-pressed", on && x === b));
+      $("#set-name").textContent = on ? shadeName(b.dataset.setc) + " · one of three" : p.shade;
+      const want = img(p.images[on ? p.setImages[b.dataset.setc] : 0]);
+      const t = [...g.children].find(im => im.getAttribute("src") === want);
+      if (t) innerWidth < 900 ? g.scrollTo({ left: t.offsetLeft - g.offsetLeft - 20, behavior: "smooth" }) : g.prepend(t);
     }));
     $$("#sizes button").forEach(b => b.addEventListener("click", () => {
       sel.Size = b.textContent; $$("#sizes button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -391,5 +406,8 @@
     $$(".reveal:not(.in)").forEach(el => io.observe(el));
   }
   reveal();
+  const fitWide = im => { if (im.naturalWidth > im.naturalHeight * 1.15) im.classList.add("wide"); };
+  document.addEventListener("load", e => { if (e.target.tagName === "IMG") fitWide(e.target); }, true);
+  $$("img").forEach(im => im.complete && fitWide(im));
   window.EMS = { P, byHandle, $, $$, money, img, esc, ICON, open, closeAll, toast, addToBag, renderBag, card, SIZE, reveal, page };
 })();
