@@ -38,6 +38,7 @@ window.EMS_PRODUCTS = [
   },
   {
     handle: "soft-spoiled-sexy-fitted-tank-pink",
+    swatches: [{ name: "Pink", hex: "#f2b8cf" }],
     spin: { default: ["tank-1.jpg", "tank-3.jpg"] },
     title: "Soft. Spoiled. Sexy. Crop Tank",
     shade: "Pink",
@@ -102,6 +103,7 @@ window.EMS_PRODUCTS = [
   },
   {
     handle: "the-brief-trio",
+    set: true, swatches: [{ name: "Black", hex: "#1d1a1b" }, { name: "Pink", hex: "#efb8a8" }, { name: "Beige", hex: "#f2d29a" }],
     title: "The Seamless Cheeky Trio",
     shade: "Black, Blush & Beige",
     category: "intimates",

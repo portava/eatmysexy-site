@@ -159,6 +159,19 @@
   const shadeName = c => c === "Pink" ? "Blush" : c === "Brown" ? "Mocha" : c;
   // every colour of a multi-colour piece becomes its own card
   const colorways = list => list.flatMap(p => p.options.Color ? p.options.Color.map(c => [p, c]) : [[p, null]]);
+  // colour dots on every card: the colour in the photo is ringed
+  function dots(p, c) {
+    const sw = p.swatches || [];
+    if (p.options.Color) {
+      const on = c || p.options.Color[0];
+      return `<div class="dots">${sw.map(s => `<a href="product.html?p=${p.handle}&c=${s.name}" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="${esc(p.title)} in ${shadeName(s.name)}"${s.name === on ? ' aria-current="true"' : ""}></a>`).join("")}</div>`;
+    }
+    if (sw.some(s => s.link)) // same style sold as separate products (the baby tees)
+      return `<div class="dots">${sw.map(s => `<a href="product.html?p=${s.link}" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="${esc(p.title)} in ${shadeName(s.name)}"${s.link === p.handle ? ' aria-current="true"' : ""}></a>`).join("")}</div>`;
+    if (sw.length) // a set (all colours included) or a single colour
+      return `<div class="dots" title="${esc(p.shade)}">${sw.map(s => `<span style="background:${s.hex}" aria-label="${shadeName(s.name)}"${p.set ? "" : ' aria-current="true"'}></span>`).join("")}</div>`;
+    return "";
+  }
   function card(p, opts = {}) {
     const c = opts.color || null;
     const href = "product.html?p=" + p.handle + (c ? "&c=" + c : "");
@@ -177,7 +190,7 @@
       ${p.options.Color ? `<button class="card__quick" data-quick="${p.handle}"${c ? ` data-color="${c}"` : ""}>Quick add</button>` : `<div class="card__quick card__sizes"><span>Add</span>${p.options.Size.map(z => `<button data-qadd="${p.handle}" data-size="${z}">${z}</button>`).join("")}</div>`}</div>
       <div class="card__info"><a href="${href}"><h3 class="card__title">${esc(p.title)}</h3></a><div class="card__shade">${esc(shade)}</div>
       <div class="card__price">${money(p.price)}</div>
-      ${p.swatches && p.options.Color ? `<div class="dots">${p.swatches.map(s => `<a href="product.html?p=${p.handle}&c=${s.name}" style="background:${s.hex}" title="${shadeName(s.name)}" aria-label="${esc(p.title)} in ${shadeName(s.name)}"${s.name === c ? ' aria-current="true"' : ""}></a>`).join("")}</div>` : ""}</div>
+      ${dots(p, c)}</div>
     </article>`;
   }
   // one-tap size add on cards
@@ -295,7 +308,7 @@
     let colorHtml = "";
     if (p.options.Color) {
       colorHtml = `<fieldset class="opt"><legend>Colour <span id="color-name">${sel.Color === "Pink" ? "Blush" : sel.Color === "Brown" ? "Mocha" : sel.Color}</span></legend><div class="swatches">${p.swatches.map(s => `<button aria-pressed="${s.name === sel.Color}" data-color="${s.name}" style="background:${s.hex}" aria-label="${s.name}"></button>`).join("")}</div></fieldset>`;
-    } else if (p.swatches) {
+    } else if (p.swatches && p.swatches.some(s => s.link)) {
       colorHtml = `<fieldset class="opt"><legend>Colour <span>${p.shade}</span></legend><div class="swatches">${p.swatches.map(s => `<a href="product.html?p=${s.link}" aria-current="${s.link === p.handle}" style="background:${s.hex}" aria-label="${s.name}"></a>`).join("")}</div></fieldset>`;
     }
     $("#buy").innerHTML = `
